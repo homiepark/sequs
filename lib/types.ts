@@ -284,7 +284,19 @@ export function recentMemberMemoLog(m: Member | null | undefined, n: number = 3)
 }
 
 export function getSessionsForDate(db: DB, ds: string): Session[] {
-  const real = db.sessions.filter((s) => s.date === ds);
+  const rawReal = db.sessions.filter((s) => s.date === ds);
+  // Dedupe real sessions by (tid, time). Multi-client race (two tabs/devices
+  // pushing within milliseconds) can create two sessions at the same slot with
+  // different ids; path-level update() lets both land, and the duplicate stays
+  // hidden (only one card renders) while still bumping회차 counts. Keep only
+  // the latest id per slot so both display and count match reality.
+  const bySlot = new Map<string, Session>();
+  for (const s of rawReal) {
+    const key = s.tid + "_" + s.time;
+    const prev = bySlot.get(key);
+    if (!prev || s.id > prev.id) bySlot.set(key, s);
+  }
+  const real = Array.from(bySlot.values());
   const dow = new Date(ds + "T00:00:00").getDay();
   const dowA = dow === 0 ? 7 : dow;
   const overridden = new Set(real.map((s) => s.tid + "_" + s.time));
@@ -357,14 +369,27 @@ function countedSessionsOf(
 
 // 회차 번호의 기준 오프셋. 앵커(이 수업 = N회차)가 있으면 그걸 기준으로,
 // 없으면 레거시 sessionStart 를 기준으로.
-function baseOffsetOf(member: Member, list: { date: string; time: string }[]): number {
+// 중요: 앵커가 maxDate 뒤에 있어서 현재 truncated list 에 없을 경우,
+// 전체 list 기준으로 앵커 위치를 다시 계산한다. 그렇지 않으면 주 뷰가
+// 바뀔 때마다 base 가 달라져 회차가 "항상 마지막 = anchor-1" 로 수렴하는
+// 버그가 생긴다.
+function baseOffsetOf(
+  db: DB,
+  member: Member,
+  list: { date: string; time: string }[]
+): number {
   const a = member.sessionAnchor;
   if (a) {
-    let k = list.findIndex((x) => x.date === a.date && x.time === a.time);
-    if (k < 0) {
-      k = list.filter((x) => x.date < a.date || (x.date === a.date && x.time < a.time)).length;
-    }
-    return a.number - (k + 1);
+    const k = list.findIndex((x) => x.date === a.date && x.time === a.time);
+    if (k >= 0) return a.number - (k + 1);
+    // Anchor 는 maxDate 범위 밖 → 전체 list 에서 위치 재계산 (주 뷰 불변성 보장)
+    const fullList = countedSessionsOf(db, member, a.date);
+    const kFull = fullList.findIndex((x) => x.date === a.date && x.time === a.time);
+    if (kFull >= 0) return a.number - (kFull + 1);
+    const kApprox = fullList.filter(
+      (x) => x.date < a.date || (x.date === a.date && x.time < a.time)
+    ).length;
+    return a.number - (kApprox + 1);
   }
   return member.sessionStart || 0;
 }
@@ -394,7 +419,7 @@ export function memberSessionOrdinals(
 ): Record<string, number> {
   if (!member.sessionAnchor && !member.sessionStart) return {};
   const list = countedSessionsOf(db, member, maxDate);
-  const base = baseOffsetOf(member, list);
+  const base = baseOffsetOf(db, member, list);
   const out: Record<string, number> = {};
   list.forEach((x, i) => {
     out[x.key] = base + i + 1;
@@ -439,7 +464,7 @@ export function computeScheduleMeta(db: DB, maxDate: string, today: string): Sch
     if (!m.countSessions) continue;
     const list = countedSessionsOf(db, m, maxDate);
     const trackOrd = !!(m.sessionAnchor || m.sessionStart);
-    const base = baseOffsetOf(m, list);
+    const base = baseOffsetOf(db, m, list);
     const pkgA = m.packageAnchor;
     const pkgK = pkgA ? anchorIndex(list, pkgA) : 0;
     let total: number | undefined = trackOrd ? 0 : undefined;
