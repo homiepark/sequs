@@ -357,6 +357,7 @@ interface DB {
 | 수업 있는 시간 차단이 2단계 필요 (캔슬 → 차단) | `52c3831` ActionMenu 옵션 추가 + `342a809` directCancel 모드 |
 | KST 날짜 하루 밀림 (`toISOString().slice(0,10)` 가 UTC로 변환) | `af5278e` 전부 `fmtDateToISO()` (로컬 날짜) 로 교체 |
 | 회차 카운트 +1 밀림 (황은희 36→38) — 고정 수업 "이번만 수정" 시 `skippedDates` 미등록 → 같은 날 real + fixed 둘 다 집계 | `f5c90fe` SessionModal 에서 skippedDates 추가 + `countedSessionsOf` 방어 가드 |
+| 회차 "35 37 35 37 35 37 37 38" 반복 — ① 다중 클라이언트 동시 저장으로 같은 슬롯에 중복 세션, ② `baseOffsetOf` 가 주 뷰마다 maxDate 기반으로 base 재계산해서 매주 마지막이 `anchor.number-1` 로 수렴 | `7180ccb` `getSessionsForDate` dedupe + `baseOffsetOf` 가 anchor 전체 list 기준으로 위치 계산 (PR #15) |
 
 ---
 
