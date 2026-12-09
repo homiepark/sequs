@@ -356,6 +356,7 @@ interface DB {
 | 차단 3-way 모달에서 :30 세션 미탐지 | `9f9670d` 시 단위 정규화 |
 | 수업 있는 시간 차단이 2단계 필요 (캔슬 → 차단) | `52c3831` ActionMenu 옵션 추가 + `342a809` directCancel 모드 |
 | KST 날짜 하루 밀림 (`toISOString().slice(0,10)` 가 UTC로 변환) | `af5278e` 전부 `fmtDateToISO()` (로컬 날짜) 로 교체 |
+| 회차 카운트 +1 밀림 (황은희 36→38) — 고정 수업 "이번만 수정" 시 `skippedDates` 미등록 → 같은 날 real + fixed 둘 다 집계 | `f5c90fe` SessionModal 에서 skippedDates 추가 + `countedSessionsOf` 방어 가드 |
 
 ---
 
