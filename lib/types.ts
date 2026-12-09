@@ -340,10 +340,15 @@ function countedSessionsOf(
     const daySess = getSessionsForDate(db, ds)
       .filter((s) => s.mid === member.id)
       .sort((a, b) => a.time.localeCompare(b.time));
+    // Phantom guard: 과거 "이번만 수정" 이 skippedDates 를 안 남겼던 데이터가 있을 때
+    // 같은 회원이 같은 날에 real + fixed-생성 세션을 모두 가지면 fixed 는 유령이므로 제외.
+    // (real 세션은 "이번만 수정" 으로 옮겨진 결과, fixed 는 원래 자리에 남은 유령)
+    const hasRealForMember = daySess.some((s) => !s.isFixed);
     for (const s of daySess) {
       const st = db.att[`${ds}_${s.id}`];
       if (st === "precancel" || st === "daycancel" || st === "absent") continue;
       if (s.isFree) continue;
+      if (s.isFixed && hasRealForMember) continue;
       list.push({ key: `${ds}_${s.id}`, date: ds, time: s.time });
     }
   }

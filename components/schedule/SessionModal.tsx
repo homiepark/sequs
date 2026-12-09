@@ -228,6 +228,14 @@ export function SessionModal({
           freeReason: reasonOut,
         });
         delete d.att[`${date}_${existing.id}`];
+        // 이 날짜의 원래 고정 수업이 유령 카드로 또 나타나지 않도록 skippedDates 추가
+        // (없으면 count 로직에서 real + fixed 둘 다 집계되어 회차가 +1 밀림)
+        if (existing.fixedId) {
+          const f = d.fixedSchedules.find((x) => x.id === existing.fixedId);
+          if (f && !(f.skippedDates || []).includes(date)) {
+            f.skippedDates = [...(f.skippedDates || []), date];
+          }
+        }
       });
     } else if (existing) {
       mutate("수업 수정", (d) => {
